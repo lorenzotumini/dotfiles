@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 export const LEVELS = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 const RESERVED = new Set(['model', 'lora', 'mmproj', 'model-draft', 'spec-draft-model', 'ctx-size', 'host', 'port', 'models-preset', 'models-dir', 'models-max', 'models-autoload', 'api-key', 'api-key-file', 'tags', 'alias']);
 // Explicit names avoid aliases overriding generated fields. Extend this list for new runtime features.
-const RUNTIME = new Set(['device', 'n-gpu-layers', 'split-mode', 'tensor-split', 'main-gpu', 'mmproj-device', 'flash-attn', 'threads', 'threads-batch', 'parallel', 'jinja', 'reasoning', 'fit', 'cache-type-k', 'cache-type-v', 'batch-size', 'ubatch-size', 'cache-ram', 'ctx-checkpoints', 'spec-type', 'spec-draft-n-max', 'spec-draft-device', 'spec-draft-type-k', 'spec-draft-type-v']);
+const RUNTIME = new Set(['device', 'n-gpu-layers', 'split-mode', 'tensor-split', 'main-gpu', 'mmproj-device', 'override-tensor', 'flash-attn', 'threads', 'threads-batch', 'parallel', 'jinja', 'reasoning', 'fit', 'cache-type-k', 'cache-type-v', 'batch-size', 'ubatch-size', 'cache-ram', 'ctx-checkpoints', 'spec-type', 'spec-draft-n-max', 'spec-draft-device', 'spec-draft-type-k', 'spec-draft-type-v']);
 const SAMPLERS = new Set(['temperature', 'top_p', 'top_k', 'min_p', 'presence_penalty', 'frequency_penalty', 'repeat_penalty']);
 // Build 10964 normalizes these INI options to their older CLI aliases.
 const ROUTER_ALIASES = {
@@ -59,7 +59,7 @@ export function validateConfig(raw) {
   for (const [id, policy] of Object.entries(c.policies)) {
     if (!record(policy) || !['none', 'toggle', 'effort'].includes(policy.thinking)) fail(`invalid thinking policy: ${id}`);
     if (typeof policy.preserveThinking !== 'boolean' || !record(policy.levels) || !record(policy.budgets)) fail(`incomplete policy: ${id}`);
-    if (policy.levels.off !== 'none') fail(`${id}: off must map to none`);
+    if (policy.levels.off !== 'none' && !(policy.thinking === 'effort' && policy.levels.off === 'off')) fail(`${id}: invalid off mapping`);
     for (const [level, value] of Object.entries(policy.levels)) {
       if (!LEVELS.includes(level) || typeof value !== 'string' || !safe(value)) fail(`${id}: invalid thinking level ${level}`);
       if (level !== 'off' && (!integer(policy.budgets[level], 1) || policy.thinking === 'none')) fail(`${id}: missing thinking budget for ${level}`);
