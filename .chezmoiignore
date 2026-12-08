@@ -1,5 +1,6 @@
 # Ignore generated or volatile files
 README.md
+docs/**
 tests/**
 .local/state
 .local/state/**
