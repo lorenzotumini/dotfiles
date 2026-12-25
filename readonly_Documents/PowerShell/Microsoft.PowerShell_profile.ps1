@@ -130,7 +130,8 @@ if (Get-Command eza -ErrorAction SilentlyContinue) {
 }
 
 function gitree {
-	git log --graph --oneline --all --decorate --color=always
+	# git log --graph --oneline --all --decorate --color=always
+	git log --graph --oneline --decorate --color=always
 }
 
 function nvims {
