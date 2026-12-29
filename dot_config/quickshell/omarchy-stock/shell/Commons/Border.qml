@@ -1,7 +1,7 @@
 pragma Singleton
 import QtQuick
-import "BorderGeometry.js" as Geometry
 import qs.Commons as Commons
+import "BorderGeometry.js" as Geometry
 
 // Central border-spec factory for shell surfaces and controls. A spec carries
 // color, optional gradient, and top/right/bottom/left widths so renderers can

@@ -7,20 +7,11 @@ and stops if they conflict.
 
 ### Qt 6.12 palette compatibility
 
-Qt 6.12 introduced `QtQuick.Color`, which shadows the shell's
-`qs.Commons.Color` singleton. The affected QML files now import
-`qs.Commons as Commons` and refer explicitly to `Commons.Color`, matching
-upstream PR #14553 (merged as `b83d3df` on October 8, 2026). The import-version
-workaround has been replaced by this adapted backport to the pinned 4.0.1 shell.
-`vendor-patches/qtquick-color.patch` records the stock changes, and the optional
-Analytics and Workspace Layout widgets have matching recorded patches.
-The preflight rejects bare `Color.*` references with an unversioned or
-6.12+ QtQuick import, so a future refresh cannot silently reintroduce the bug.
-
-Upstream fix: <https://github.com/omacom/omarchy/pull/14553>.
-When adopting a snapshot that includes this fix, remove these patches from
-the replay lists before staging it. Retain the preflight rule to catch plugins
-that still use bare palette references.
+Qt 6.12 introduced `QtQuick.Color`, which shadows bare `qs.Commons.Color`
+references. The pinned 4.6.3 snapshot includes upstream PR #14553 (`Commons.Color`
+qualification), so no vendor backport patch is needed in `vendor-patches.txt`.
+The static preflight rule is retained to catch third-party plugins that still
+use bare palette references.
 
 ## Maintenance and updates
 
@@ -149,8 +140,9 @@ new machines already receive those additions in the create-once seed. This
 preserves deliberate widget removals and other interactive choices.
 
 Future migrations can use `rename-plugin` (`from`, `to`), `add-widget`
-(`section`, `widget`), or `add-indicator` (`item`, for an existing indicator
-group). Add one contiguous version per change; do not rewrite old entries.
+(`section`, `widget`), `add-indicator` / `remove-indicator` (`item`, for an
+existing indicator group), or `disable-plugin` (`id`). Add one contiguous
+version per change; do not rewrite old entries.
 These operations are idempotent, preserve unrelated settings, and run once
 according to `~/.local/state/desktop-core/layout-migrations.json`. Later user
 changes are therefore not continually reset. Backups for actual layout edits
@@ -174,9 +166,10 @@ The core exposes only:
 
 The Omarchy installer, package manager, migrations, application catalog, menu,
 agent launcher, and operating-system integration are not on the runtime `PATH`.
-The read-only agent-usage updater is exposed for the agents bar panel.
-The local Codex collector adapter translates the pinned collector's removed
-`-a untrusted` invocation to Codex's current `-a never` policy.
+The read-only agent-usage collectors are exposed for the agents bar panel.
+Privileged OS-only theme hooks (`omarchy-theme-set-browser` and
+`omarchy-theme-set-splash`) are replaced with local no-op adapters so theme
+switches never prompt for root authorization.
 Desktop commands are exposed directly as `omarchy-theme-*`, `omarchy-bar`,
 `omarchy-font-*`, and their other allowlisted names. A local `omarchy` facade
 exists only for the small theme and shell-plugin command set expected by native
@@ -188,11 +181,12 @@ update, migration, and system-management route.
 `~/.config/omarchy/shell.json` is the user policy. Chezmoi creates it only when
 it is absent, so changes made through bar/widget controls survive later applies.
 The copy under `config/omarchy/` is the canonical safe fallback used when the
-user file is invalid. The menu, updater, reminder, clipboard, emoji,
-developer gallery, and benchmark plugins are omitted or disabled. The stock
-bar, workspaces, agents usage panel, tray, audio, Bluetooth, network, monitor, power, weather,
-lock, notification, OSD, idle, background, media, night-light, battery,
-Polkit, Wi-Fi QR, and image picker components remain upstream code.
+user file is invalid. The menu, updater, dock, local-models, remote-session, reminder, clipboard,
+emoji, developer gallery, and benchmark plugins are omitted or disabled. The
+stock bar, workspaces, agents usage panel, tray, audio, Bluetooth, network,
+monitor, power, weather, lock, notification, OSD, idle, background, media,
+night-light, battery, Polkit, Wi-Fi QR, and image picker components remain
+upstream code.
 
 The screensaver timeout is intentionally set to one day while the lock timeout
 remains five minutes. This preserves Omarchy's idle/lock service without adding
@@ -247,33 +241,17 @@ launching Ghostty directly; this system therefore does not need Omarchy's
 
 ## Optional integrations
 
-Dictation reuses the stock `Dictation` bar indicator and `omarchy-voxtype-status`
-stream, with a local settings launcher for Ghostty. Hold F9 to record and
-release to transcribe into the focused application, or toggle recording with
-Super+Ctrl+X. The microphone indicator becomes active while recording; hover
-the indicator group to access its settings action when idle.
+Dictation uses Omarchy's pluggable `omarchy-dictation` interface with
+`~/.config/omarchy/defaults/dictation` (defaulting to `superwhisper`, with
+`hex` and `voxtype` adapters also exposed). Hyprland follows Omarchy's default
+shortcuts: `Alt+Space` toggles recording, and holding Right Alt (`AltGr` with
+`long_press` + `non_consuming` so Italian AltGr typing stays intact) is
+push-to-talk. Install Superwhisper on Linux with
+`curl -fsSL https://tux.superwhisper.com/install.sh | sh`.
 
-Install Voxtype separately; this desktop uses the official signed v1.0.1
-`linux-x86_64-avx2` binary at `~/.local/bin/voxtype`, verified against release
-signing key `9CCF7915B750CAE8B095ED1AA3FC9F33FD209279`. It contains the CPU
-Whisper engine without the AUR package's additional backend binaries. Updates
-are manual: download and verify a newer official release before replacing it.
-The binary is not stored in Git. Alternatively, install `voxtype-bin` with
-paru and remove the user-local binary so it cannot shadow `/usr/bin/voxtype`;
-rerun `voxtype setup systemd` to update the service's executable path.
-
-`wtype`, `wl-clipboard`, and `pipewire-alsa` provide typing, clipboard fallback,
-and microphone access. After applying
-the dotfiles, run `voxtype setup --download --no-post-install`, then
-`voxtype setup systemd` and `systemctl --user enable --now voxtype.service`.
-Reload Hyprland and restart the desktop shell to expose the new shortcuts and
-status command. No Omarchy installer or package-management command is exposed.
-
-`~/.config/voxtype/config.toml` is create-once state, initially matching
-Omarchy's English `base.en` model. Use `voxtype configure` (also available by
-clicking the bar indicator) or `voxtype setup model` to select another model
-and language, then restart `voxtype.service`. Models remain machine-local in
-`~/.local/share/voxtype`; chezmoi does not download them or install packages.
+Stock theme wallpapers live outside Git in `~/.config/omarchy/backgrounds`
+(cloned from `omacom/omarchy-themes-backgrounds`), keeping `omarchy-stock`
+verbatim upstream without storing ~100 MB of images in chezmoi.
 
 `optional-plugins.txt` records reviewed optional plugins without making network
 checkouts part of `chezmoi apply`. The selected Analytics widget is installed
@@ -290,9 +268,8 @@ widths, while the GPU tooltip reports only VRAM and temperature.
 The final pairing patch right-aligns values against their icons and derives the
 RAM reservation from installed memory, keeping the grouping compact and stable.
 Workspace Layout's generated Lua is loaded through the guarded block in the
-managed Hyprland configuration, so the plugin never appends to that file.
-Its tiny compatibility patch replaces the unsupported full-width plus glyph
-with an ordinary plus in the new-layout and new-profile controls.
+managed Hyprland configuration, so the plugin never appends to that file; it
+runs unpatched from its pinned upstream commit.
 
 The managed `~/.local/bin/aether` wrapper points an optional Aether package at
 this pinned Omarchy core. Aether then generates an ordinary native user theme
@@ -324,10 +301,9 @@ the previous independent Neovim behavior.
 The Arch logo at the start of the bar is a local command widget that launches
 the themed Fuzzel power/session chooser. It does not enable `omarchy.menu`.
 
-The bar uses the local `desktop.stable-tray` wrapper around Omarchy's stock
-tray. It keeps an expanded drawer stable while an item menu is open and hides
-the tray's slot-wide underline; all tray discovery, rendering, menus, and
-management remain in the upstream component.
+The bar uses upstream `omarchy.tray` directly; Omarchy 4.6 now keeps the drawer
+open while a menu is active, anchors the open-panel indicator to the clicked
+icon, and sizes menus to fit longer labels.
 
 ## Small system boundary
 

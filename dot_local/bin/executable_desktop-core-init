@@ -71,6 +71,12 @@ PATH="$core_path/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin" \
 PATH="$core_path/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin" \
   "$HOME/.local/bin/omarchy-display-text-size" --sync
 
+current_icons=$HOME/.local/state/omarchy/current/icons.name
+if [[ ! -f $current_icons ]]; then
+  mkdir -p "${current_icons%/*}"
+  printf '%s\n' "original" >"$current_icons"
+fi
+
 current_theme=$HOME/.local/state/omarchy/current/theme
 current_background=$HOME/.local/state/omarchy/current/background
 if [[ ! -f $current_theme/colors.toml || ! -f $current_theme/shell.toml || ! -e $current_background ]]; then

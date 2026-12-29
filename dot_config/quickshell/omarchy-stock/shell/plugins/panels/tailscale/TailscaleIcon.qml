@@ -1,7 +1,7 @@
 import QtQuick
 import qs.Commons
-import qs.Ui
 import qs.Commons as Commons
+import qs.Ui
 
 Item {
   id: root

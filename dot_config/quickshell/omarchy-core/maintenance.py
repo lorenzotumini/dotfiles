@@ -103,6 +103,9 @@ def color_import_collision(text):
     return bool(match and (match[1] is None or (int(match[1]), int(match[2])) >= (6, 12)))
 
 
+BAR_SECTIONS = ("left", "centerBegin", "center", "centerEnd", "right", "tray")
+
+
 def layout_entries(config):
     if not isinstance(config, dict) or type(config.get("version")) is not int or config["version"] != 1:
         raise ValueError("shell.json must have numeric version: 1")
@@ -111,7 +114,7 @@ def layout_entries(config):
         raise ValueError("shell.json must contain bar.layout")
     entries = []
     for section, values in bar["layout"].items():
-        if section not in ("left", "center", "right") or not isinstance(values, list):
+        if section not in BAR_SECTIONS or not isinstance(values, list):
             raise ValueError(f"invalid bar section: {section}")
         for entry in values:
             if not isinstance(entry, dict) or not isinstance(entry.get("id"), str):
@@ -146,11 +149,11 @@ def check(ctx, vendor=None, plugin_override=None):
     manifests = {}
     for root in roots:
         for path in root.rglob("*manifest.json"):
-            if ".git" in path.parts:
+            if ".git" in path.parts or "tests" in path.relative_to(root).parts:
                 continue
             try:
                 manifest = read_json(path)
-                if "id" not in manifest:
+                if not isinstance(manifest, dict) or not isinstance(manifest.get("id"), str):
                     continue
                 manifests[manifest["id"]] = manifest
                 for entry in manifest.get("entryPoints", {}).values():
@@ -161,6 +164,9 @@ def check(ctx, vendor=None, plugin_override=None):
             except (ValueError, TypeError, AttributeError) as error:
                 errors.append(f"{path}: {error}")
         for path in root.rglob("*.qml"):
+            rel_parts = path.relative_to(root).parts
+            if ".git" in rel_parts or "tests" in rel_parts or "tools" in rel_parts:
+                continue
             text = path.read_text()
             if color_import_collision(text):
                 errors.append(f"QtQuick.Color shadows Omarchy Color in {path}; pin import QtQuick 6.11 or qualify the palette")
@@ -181,6 +187,12 @@ def check(ctx, vendor=None, plugin_override=None):
     for path in configs:
         try:
             config = read_json(path)
+            if ctx.source and path == ctx.config:
+                migrations = read_json(ctx.core / "layout-migrations.json")
+                ledger = ctx.state / "layout-migrations.json"
+                current = read_json(ledger).get("version", 0) if ledger.exists() else 0
+                if current < len(migrations):
+                    config = migrate_config(config, migrations, current)
             entries = layout_entries(config)
             if config["bar"].get("id", "omarchy.bar") not in manifests:
                 errors.append(f"{path}: unknown bar id")
@@ -331,6 +343,15 @@ def migrate_config(config, migrations, current):
                     # Empty or omitted means all indicators, already including new ones.
                     if items and op["item"] not in items:
                         items.append(op["item"])
+            elif op["op"] == "remove-indicator":
+                for group in [e for e in entries if e["id"] == "omarchy.indicators"]:
+                    items = group.get("items")
+                    if isinstance(items, list):
+                        group["items"] = [i for i in items if i != op["item"]]
+            elif op["op"] == "disable-plugin":
+                disabled = result.setdefault("disabledPlugins", [])
+                if op["id"] not in disabled:
+                    disabled.append(op["id"])
             else:
                 raise ValueError(f"unknown migration operation: {op['op']}")
     layout_entries(result)
@@ -488,6 +509,8 @@ def stage(ctx, ref, output, plugin=None):
             if not (checkout / name).is_dir():
                 raise ValueError(f"upstream tree missing {name}; review upstream structure")
             shutil.copytree(checkout / name, candidate / name, symlinks=True)
+        if (checkout / "icons").is_dir():
+            shutil.copytree(checkout / "icons", candidate / "icons", symlinks=True)
         for name in ("version", "logo.svg", "logo.txt", "icon.png", "icon.txt"):
             shutil.copyfile(checkout / name, candidate / name)
         shutil.copyfile(checkout / "LICENSE", candidate / "LICENSE.omarchy")

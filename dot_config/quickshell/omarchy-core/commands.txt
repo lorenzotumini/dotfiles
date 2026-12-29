@@ -1,13 +1,19 @@
 # Upstream commands exposed to the desktop-core runtime. The complete Omarchy
 # bin directory remains in the pinned vendor tree but is not placed on PATH.
 
-# Shell, bar, notifications, and OSD
+# Shell, bar, tray, notifications, OSD, and localization
 omarchy-bar
 omarchy-bar-text-color
+omarchy-cmd-browser-handoff
+omarchy-cmd-default-browser
 omarchy-cmd-missing
 omarchy-cmd-present
 omarchy-hook
 omarchy-hyprland-focus-app
+omarchy-hyprland-reload-guard
+omarchy-i18n
+omarchy-language
+omarchy-locale-session
 omarchy-notification-dismiss
 omarchy-notification-send
 omarchy-notification-time
@@ -19,18 +25,48 @@ omarchy-plugin-disable
 omarchy-plugin-enable
 omarchy-plugin-list
 omarchy-plugin-validate
+omarchy-region
+omarchy-region-formats
 omarchy-shell
 omarchy-shell-config
 omarchy-toggle-bar
 omarchy-toggle
+omarchy-tray-context-menu
 
-# Dictation status consumed by the stock bar indicator
-omarchy-voxtype-status
+# Dictation backend dispatch (Superwhisper default, with Hex/Voxtype adapters)
+omarchy-default-dictation
+omarchy-dictation
+omarchy-dictation-hex
+omarchy-dictation-superwhisper
+omarchy-dictation-voxtype
 
 # AI plan usage consumed by the agents bar panel
+omarchy-agent-account-state
+omarchy-agent-logo
+omarchy-agent-usage-agy
 omarchy-agent-usage-claude
+omarchy-agent-usage-codex
+omarchy-agent-usage-copilot
+omarchy-agent-usage-cursor
+omarchy-agent-usage-deepseek
+omarchy-agent-usage-devin
 omarchy-agent-usage-fireworks
+omarchy-agent-usage-grok
+omarchy-agent-usage-grokbot
+omarchy-agent-usage-hermes
+omarchy-agent-usage-kimchi
+omarchy-agent-usage-kimi
+omarchy-agent-usage-local
+omarchy-agent-usage-minimax
+omarchy-agent-usage-muse
+omarchy-agent-usage-ollama
+omarchy-agent-usage-opencode
+omarchy-agent-usage-openrouter
+omarchy-agent-usage-qwen
+omarchy-agent-usage-synthetic
 omarchy-agent-usage-update
+omarchy-agent-usage-vibe
+omarchy-agent-usage-zai
 
 # Screenshot capture (the region helper is used by the screenshot command)
 omarchy-capture-region
@@ -45,20 +81,25 @@ omarchy-audio-output-switch
 omarchy-audio-output-volume
 omarchy-audio-sink-availability
 omarchy-audio-source-switch
+omarchy-audio-tuning
+omarchy-bluetooth
 omarchy-bluetooth-device
 omarchy-bluetooth-power
 
 # Network and weather panels
 omarchy-dns
 omarchy-network-band
+omarchy-network-captive-portal
 omarchy-network-password
 omarchy-network-qr
 omarchy-network-status
+omarchy-network-wifi
 omarchy-weather-icon
 omarchy-weather-location
 omarchy-weather-status
 
 # Monitor, battery, power, idle, and lock
+omarchy-battery-limit
 omarchy-battery-low
 omarchy-battery-present
 omarchy-battery-status
@@ -67,25 +108,38 @@ omarchy-brightness-display-apple
 omarchy-brightness-display-ddc
 omarchy-brightness-keyboard
 omarchy-brightness-keyboard-mute
-omarchy-hw-display
 omarchy-hw-clamshell
+omarchy-hw-display
 omarchy-hw-external-monitors
 omarchy-hw-laptop-closed
+omarchy-hw-match
+omarchy-hw-match-device-tree
+omarchy-hw-platform
 omarchy-hyprland-monitor-clamshell
 omarchy-hyprland-monitor-external-active
 omarchy-hyprland-monitor-focused
 omarchy-hyprland-monitor-focused-apple
+omarchy-hyprland-monitor-identity
 omarchy-hyprland-monitor-internal
 omarchy-hyprland-monitor-internal-mirror
 omarchy-hyprland-monitor-laptop
+omarchy-hyprland-monitor-layout
+omarchy-hyprland-monitor-persist
+omarchy-hyprland-monitor-resolution
+omarchy-hyprland-monitor-rotate
 omarchy-hyprland-monitor-scaling
+omarchy-hyprland-session-lock-stranded
 omarchy-hyprland-session-locked
 omarchy-hyprland-toggle
 omarchy-hyprland-toggle-disabled
 omarchy-hyprland-toggle-enabled
+omarchy-hyprland-workspace-layout-current
+omarchy-hyprland-workspace-layout-default
+omarchy-hyprland-workspace-layout-toggle
 omarchy-monitor-state
 omarchy-powerprofiles-list
 omarchy-powerprofiles-set
+omarchy-runs-hyprsunset
 omarchy-system-lock
 omarchy-system-sleep-lock
 omarchy-system-sleep-monitor
@@ -93,13 +147,19 @@ omarchy-system-stats
 omarchy-system-wake
 omarchy-toggle-nightlight
 
-# Image selector, native themes, backgrounds, and fonts
+# Image selector, native themes, icons, backgrounds, and fonts
 omarchy-font-current
 omarchy-font-list
 omarchy-git-url-check
+omarchy-icons-current
+omarchy-icons-list
+omarchy-icons-set
 omarchy-menu-images
+omarchy-theme-available
+omarchy-theme-bg-boot-intro
 omarchy-theme-bg-cache
 omarchy-theme-bg-current
+omarchy-theme-bg-generate
 omarchy-theme-bg-install
 omarchy-theme-bg-next
 omarchy-theme-bg-set
@@ -109,21 +169,31 @@ omarchy-theme-colors-from-alacritty
 omarchy-theme-current
 omarchy-theme-dir
 omarchy-theme-extras
+omarchy-theme-icon-palette
 omarchy-theme-install
 omarchy-theme-list
 omarchy-theme-osc
 omarchy-theme-refresh
 omarchy-theme-remove
 omarchy-theme-set
-omarchy-theme-set-browser
 omarchy-theme-set-claude
+omarchy-theme-set-fcitx5
 omarchy-theme-set-foot
+omarchy-theme-set-glass
 omarchy-theme-set-gnome
+omarchy-theme-set-herdr-app
+omarchy-theme-set-herdr-machines
+omarchy-theme-set-hermes
+omarchy-theme-set-hunk
+omarchy-theme-set-icons
 omarchy-theme-set-keyboard
 omarchy-theme-set-keyboard-asus-rog
 omarchy-theme-set-keyboard-f16
+omarchy-theme-set-keyboard-razer
 omarchy-theme-set-obsidian
 omarchy-theme-set-pi
+omarchy-theme-set-qt
+omarchy-theme-set-t3code
 omarchy-theme-set-templates
 omarchy-theme-set-tmux
 omarchy-theme-set-vscode
@@ -132,10 +202,11 @@ omarchy-theme-update
 omarchy-toggle-enabled
 
 # Safe application launch helpers used by desktop widgets
-omarchy-launch-config-editor
+omarchy-launch-browser
 omarchy-launch-editor
 omarchy-launch-or-focus
 omarchy-launch-or-focus-tui
+omarchy-launch-webapp
 
 # Theme hot-reload hooks
 omarchy-restart-btop

@@ -3,5 +3,36 @@
     "version": 1,
     "description": "Adopt the existing desktop layout; historical setup changes are already in the new-machine seed.",
     "operations": []
+  },
+  {
+    "version": 2,
+    "description": "Align with Omarchy 4.6.3: drop removed Dictation indicator, switch to upstream tray, and keep opt-in services disabled.",
+    "operations": [
+      {
+        "op": "remove-indicator",
+        "item": "Dictation"
+      },
+      {
+        "op": "rename-plugin",
+        "from": "desktop.stable-tray",
+        "to": "omarchy.tray"
+      },
+      {
+        "op": "disable-plugin",
+        "id": "omarchy.dock"
+      },
+      {
+        "op": "disable-plugin",
+        "id": "omarchy.local-models"
+      },
+      {
+        "op": "disable-plugin",
+        "id": "omarchy.system-update"
+      },
+      {
+        "op": "disable-plugin",
+        "id": "omarchy.remote-session"
+      }
+    ]
   }
 ]

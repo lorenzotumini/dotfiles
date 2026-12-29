@@ -1,0 +1,5 @@
+#!/bin/bash
+# Intentionally a no-op in desktop-core: upstream's browser policy writer
+# requires root/sudoers to edit /etc/*/policies/managed and this desktop does
+# not install Omarchy's sudoers rules or browser policy directories.
+exit 0

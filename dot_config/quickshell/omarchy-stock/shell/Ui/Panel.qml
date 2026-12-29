@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 
@@ -46,9 +45,9 @@ Item {
     id: panelController
   }
 
-  IpcHandler {
-    enabled: root.manageIpc && root.ipcTarget !== ""
-    target: root.ipcTarget
+  ShellIpc {
+    // A panel that answers its target itself leaves this one without one.
+    target: root.manageIpc ? root.ipcTarget : ""
 
     function open(): void { root.open() }
     function close(): void { root.close() }

@@ -1,8 +1,9 @@
 pragma Singleton
 import QtQuick
-import Quickshell
-import Quickshell.Io
 import qs.Commons as Commons
+import Quickshell
+import Quickshell.Hyprland
+import Quickshell.Io
 
 // Shared structural style tokens for the shell. Color is the palette
 // singleton; Style holds everything else themes can influence — corner
@@ -67,6 +68,10 @@ QtObject {
     v = v.replace(/^\s+|\s+$/g, "")
     return v.length > 0 ? v : fallback
   }
+
+  // Touchpad deltas reach shell layers already scaled by Hyprland's touchpad
+  // scroll_factor, without the per-window boost terminals get; 3.0 feels like foot at 1.5.
+  readonly property real touchpadScrollFactor: 3.0
 
   readonly property string normalColorToken: styleString("normal-color", "foreground")
   readonly property string hoverColorToken: styleString("hover-cursor-color", "foreground")
@@ -261,6 +266,14 @@ QtObject {
     readonly property int popupPadding: root.spacingToken("popup-padding", 14)
   }
 
+  // Room a panel hero's icon takes before its title. Glyphs differ in width
+  // (Bluetooth's is half of Audio's), so the title is set past this slot and
+  // not past the glyph, and lands at the same spot in every panel.
+  readonly property int heroIconSlot: Math.round(font.display * 7 / 6)
+  function heroTitleInset(iconWidth) {
+    return space(14) + Math.max(0, heroIconSlot - iconWidth)
+  }
+
   // ---------------------------------------------------------- typography
   //
   // `fontFamily` defaults to "monospace" so the bar and every qs.Ui
@@ -342,26 +355,63 @@ QtObject {
   readonly property QtObject bar: QtObject {
     readonly property int sizeHorizontal: root.barToken("size-horizontal", 26)
     readonly property int sizeVertical:   root.barToken("size-vertical",   28)
+    // Calibrated notch cutout height in logical px, for panels whose real
+    // cutout differs from the derived default (see BarModel.notchHeight).
+    // 0 means derive it. Physical alignment, so it never scales with font.
+    readonly property int notchHeight: {
+      var v = Number(root.barOverrides["notch-height"])
+      return (isFinite(v) && v > 0) ? Math.round(v) : 0
+    }
     readonly property int iconSlot:       root.barToken("icon-slot",       27)
     readonly property int iconCanvas:     root.barToken("icon-canvas",     16)
     readonly property int iconFont:       root.barToken("icon-font",       13)
+    readonly property int iconSize:       Math.min(iconCanvas, root.barToken("icon-size", 12))
     readonly property int statusSlot:     root.barToken("status-slot",     21)
   }
 
+  // Off with Hyprland's own animations, as `omarchy toggle animations` turns
+  // them off for machines that render on the CPU. Every shell animation runs
+  // for Style.duration(ms), which is then 0, so nothing is drawn in between.
+  property bool reduceMotion: false
+
+  function duration(ms) {
+    return reduceMotion ? 0 : ms
+  }
+
+  // A strong ease-out, for anything appearing or moving in answer to the
+  // pointer: it starts at once and settles without a bounce.
+  readonly property var easeOut: [0.23, 1.0, 0.32, 1.0, 1.0, 1.0]
+
+  property bool refreshPending: false
+  property bool fontResolvePending: false
+
   function refresh() {
+    if (hyprctlProc.running) {
+      refreshPending = true
+      return
+    }
     hyprctlProc.running = true
-    gapsOutProc.running = true
   }
 
   function scheduleRefresh() {
     refreshTimer.restart()
   }
 
+  function applyRoundingOption(json) {
+    var n = Number(json.int)
+    if (isFinite(n) && n >= 0) cornerRadius = n
+  }
+
+  function applyGapsOutOption(json) {
+    var css = String(json.css || "")
+    var parts = css.match(/-?\d+(?:\.\d+)?/g) || []
+    var n = parts.length > 0 ? Number(parts[0]) : Number(json.int)
+    if (isFinite(n) && n >= 0) gapsOut = Math.max(0, Math.round(n / 2))
+  }
+
   function applyRoundingJson(raw) {
     try {
-      var json = JSON.parse(raw || "{}")
-      var n = Number(json.int)
-      if (isFinite(n) && n >= 0) cornerRadius = n
+      applyRoundingOption(JSON.parse(raw || "{}"))
     } catch (e) {
       // hyprctl missing / Hyprland not running — leave the previous value.
     }
@@ -369,13 +419,25 @@ QtObject {
 
   function applyGapsOutJson(raw) {
     try {
-      var json = JSON.parse(raw || "{}")
-      var css = String(json.css || "")
-      var parts = css.match(/-?\d+(?:\.\d+)?/g) || []
-      var n = parts.length > 0 ? Number(parts[0]) : Number(json.int)
-      if (isFinite(n) && n >= 0) gapsOut = Math.max(0, Math.round(n / 2))
+      applyGapsOutOption(JSON.parse(raw || "{}"))
     } catch (e) {
       // hyprctl missing / Hyprland not running — leave the previous value.
+    }
+  }
+
+  function applyBatchOptionsJson(raw) {
+    var chunks = String(raw || "").trim().split(/\n\s*\n/)
+    for (var i = 0; i < chunks.length; i++) {
+      var chunk = chunks[i].trim()
+      if (!chunk) continue
+      try {
+        var json = JSON.parse(chunk)
+        if (json.option === "decoration:rounding") applyRoundingOption(json)
+        else if (json.option === "general:gaps_out") applyGapsOutOption(json)
+        else if (json.option === "animations:enabled") root.reduceMotion = json.bool === false
+      } catch (e) {
+        // hyprctl missing / Hyprland not running — leave the previous value.
+      }
     }
   }
 
@@ -406,7 +468,9 @@ QtObject {
       } else if (section === "bar") {
         if (key === "scale-with-font") {
           nextBarScaleWithFont = boolToken(raw, nextBarScaleWithFont)
-        } else if (key === "size-horizontal" || key === "size-vertical") {
+        } else if (key === "size-horizontal" || key === "size-vertical" || key === "notch-height"
+          || key === "icon-slot" || key === "icon-canvas" || key === "icon-font"
+          || key === "icon-size" || key === "status-slot") {
           var b = parseInt(raw, 10)
           if (isFinite(b)) barOut[key] = b
         }
@@ -442,19 +506,25 @@ QtObject {
 
   property Process hyprctlProc: Process {
     id: hyprctlProc
-    command: ["hyprctl", "-j", "getoption", "decoration:rounding"]
+    command: ["hyprctl", "-j", "--batch", "getoption decoration:rounding ; getoption general:gaps_out ; getoption animations:enabled"]
     stdout: StdioCollector {
       waitForEnd: true
-      onStreamFinished: root.applyRoundingJson(text)
+      onStreamFinished: root.applyBatchOptionsJson(text)
+    }
+    onExited: {
+      if (root.refreshPending) {
+        root.refreshPending = false
+        running = true
+      }
     }
   }
 
-  property Process gapsOutProc: Process {
-    id: gapsOutProc
-    command: ["hyprctl", "-j", "getoption", "general:gaps_out"]
-    stdout: StdioCollector {
-      waitForEnd: true
-      onStreamFinished: root.applyGapsOutJson(text)
+  // A reload is when the animations toggle, a theme or the user's own config
+  // lands, and Hyprland only announces it once the new values are in effect.
+  property Connections hyprlandEvents: Connections {
+    target: Hyprland
+    function onRawEvent(event) {
+      if (event && String(event.name) === "configreloaded") root.refresh()
     }
   }
 
@@ -462,6 +532,10 @@ QtObject {
   // set <name>` rewrites ~/.config/fontconfig/fonts.conf and restarts the
   // shell, but rerun on file change anyway so manual edits propagate too.
   function resolveFontFamily() {
+    if (fcMatchProc.running) {
+      fontResolvePending = true
+      return
+    }
     fcMatchProc.running = true
   }
 
@@ -475,15 +549,23 @@ QtObject {
         if (name.length > 0) root.resolvedFontFamily = name
       }
     }
+    onExited: {
+      if (root.fontResolvePending) {
+        root.fontResolvePending = false
+        running = true
+      }
+    }
   }
 
   property FileView fontconfigFile: FileView {
     path: Quickshell.env("HOME") + "/.config/fontconfig/fonts.conf"
     watchChanges: true
+    preload: false
     printErrors: false
-    onFileChanged: root.resolveFontFamily()
-    onLoaded: root.resolveFontFamily()
-    onLoadFailed: root.resolveFontFamily()
+    onFileChanged: {
+      reload()
+      root.resolveFontFamily()
+    }
   }
 
   // Re-poll Hyprland a beat after either input file changes. Hyprland's
@@ -503,10 +585,12 @@ QtObject {
   property FileView windowNoGapsToggle: FileView {
     path: Quickshell.env("HOME") + "/.local/state/omarchy/toggles/hypr/window-no-gaps.lua"
     watchChanges: true
+    preload: false
     printErrors: false
-    onFileChanged: refreshTimer.restart()
-    onLoaded: refreshTimer.restart()
-    onLoadFailed: refreshTimer.restart()
+    onFileChanged: {
+      reload()
+      refreshTimer.restart()
+    }
   }
 
   Component.onCompleted: {

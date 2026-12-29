@@ -27,9 +27,9 @@ hl.on("hyprland.start", function ()
     -- and reconnects its generated theme/application state.
     hl.exec_cmd(home .. "/.local/bin/desktop-shell boot")
     -- greetd starts Hyprland directly, so graphical-session.target is not
-    -- activated and cannot pull in Voxtype despite its enabled user service.
-    -- Start it here, after the compositor environment has been imported.
-    hl.exec_cmd("systemctl --user is-enabled --quiet voxtype.service && systemctl --user start voxtype.service")
+    -- activated and cannot pull in user dictation services despite being enabled.
+    -- Start whichever dictation service is enabled after the compositor environment is imported.
+    hl.exec_cmd("for svc in superwhisper.service hex.service; do systemctl --user is-enabled --quiet \"$svc\" && systemctl --user start \"$svc\"; done")
     -- Launch MegaSync through UWSM after the Quickshell tray host is ready.
     -- Its XDG autostart entry is disabled for Hyprland below because this
     -- session does not activate xdg-desktop-autostart.target.
@@ -167,6 +167,7 @@ bind(mainMod .. " + CTRL + D", hl.dsp.exec_cmd("omarchy-shell shell toggle omarc
 bind(mainMod .. " + CTRL + ALT + D", hl.dsp.exec_cmd("omarchy-shell shell toggle omarchy.clock"), "Calendar panel")
 bind(mainMod .. " + CTRL + W", hl.dsp.exec_cmd("omarchy-shell shell toggle omarchy.network"), "Network panel")
 bind(mainMod .. " + CTRL + P", hl.dsp.exec_cmd("omarchy-shell shell toggle omarchy.power"), "Power panel")
+bind(mainMod .. " + CTRL + X", hl.dsp.exec_cmd("omarchy-shell shell toggle omarchy.agents"), "Agents panel")
 bind(mainMod .. " + CTRL + T", hl.dsp.exec_cmd("omarchy-launch-tui btop"), "System activity")
 bind(mainMod .. " + CTRL + Z", function()
     local zoom = hl.get_config("cursor.zoom_factor") or 1
@@ -254,10 +255,55 @@ bind(mainMod .. " + mouse_up", hl.dsp.focus({ workspace = "e-1" }), "Previous wo
 bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), "Move window", { mouse = true })
 bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), "Resize window", { mouse = true })
 
--- Dictation follows Omarchy's shortcuts; microphone access stays in Voxtype.
-bind(mainMod .. " + CTRL + X", hl.dsp.exec_cmd("voxtype record toggle"), "Toggle dictation")
-bind("F9", hl.dsp.exec_cmd("voxtype record start"), "Start dictation (push-to-talk)")
-bind("F9", hl.dsp.exec_cmd("voxtype record stop"), "Stop dictation (push-to-talk)", { release = true })
+-- Dictation follows Omarchy's defaults (ALT + SPACE to toggle, hold Right Alt
+-- for push-to-talk). On the Italian AltGr layout, Right Alt (ISO_Level3_Shift)
+-- uses long_press + non_consuming so normal AltGr combos (@, #, [, ], {, })
+-- continue typing without triggering dictation.
+bind("ALT + SPACE", hl.dsp.exec_cmd("omarchy-dictation toggle"), "Toggle dictation")
+do
+    local function bind_dictation_hold(key)
+        local held = false
+        bind(key, function()
+            held = true
+            hl.exec_cmd("omarchy-dictation start")
+        end, "Start dictation (push-to-talk)", {
+            ignore_mods = true,
+            long_press = true,
+            non_consuming = true,
+        })
+        bind(key, function()
+            if held then
+                held = false
+                hl.exec_cmd("omarchy-dictation stop")
+            end
+        end, "Stop dictation (push-to-talk)", {
+            ignore_mods = true,
+            release = true,
+            transparent = true,
+            non_consuming = true,
+        })
+    end
+
+    bind_dictation_hold("ISO_Level3_Shift")
+    bind_dictation_hold("ALT + Alt_R")
+end
+
+-- Load optional backend-provided Hyprland rules (e.g. ~/.config/superwhisper/shortcuts.lua).
+do
+    local dictationFile = io.open(home .. "/.config/omarchy/defaults/dictation", "r")
+    if dictationFile then
+        local backend = dictationFile:read("*l")
+        dictationFile:close()
+        if backend and backend:match("^[a-z0-9][a-z0-9-]*$") then
+            local integration = home .. "/.config/" .. backend .. "/shortcuts.lua"
+            local integrationFile = io.open(integration, "r")
+            if integrationFile then
+                integrationFile:close()
+                pcall(dofile, integration)
+            end
+        end
+    end
+end
 
 -- Audio and media keys work even while the session is locked.
 bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("omarchy-audio-output-volume raise"), "Raise volume", { locked = true, repeating = true })
@@ -375,4 +421,120 @@ local workspaceLayoutFile = io.open(workspaceLayoutHyprland, "r")
 if workspaceLayoutFile then
     workspaceLayoutFile:close()
     dofile(workspaceLayoutHyprland)
+end
+
+-- Apply per-monitor mode, position, scale, and rotation saved by Omarchy's
+-- Displays panel (~/.local/state/omarchy/monitors/settings) after monitors.lua.
+-- No-op until a setting is saved through the panel.
+do
+    local stateHome = os.getenv("XDG_STATE_HOME") or (home .. "/.local/state")
+    local stateFile = stateHome .. "/omarchy/monitors/settings"
+
+    local function loadMonitorSettings()
+        local settings = {}
+        local file = io.open(stateFile, "r")
+        if not file then
+            return settings
+        end
+        for line in file:lines() do
+            local mode, position, scale, transform, identity = line:match("^([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]+)$")
+            if not identity then
+                mode, position, scale, identity = line:match("^([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]+)$")
+            end
+            if identity then
+                settings[identity] = {
+                    mode = mode ~= "" and mode or nil,
+                    position = position ~= "" and position or nil,
+                    scale = tonumber(scale),
+                    transform = tonumber(transform),
+                }
+            end
+        end
+        file:close()
+        return settings
+    end
+
+    local function monitorIdentity(monitor)
+        local desc = monitor.description
+        if desc and desc ~= "" then
+            return (desc:gsub("[\t\n]", " "))
+        end
+        return monitor.name
+    end
+
+    local function monitorMatches(monitor, saved)
+        if saved.scale and math.abs((monitor.scale or 0) - saved.scale) > 0.001 then
+            return false
+        end
+        if saved.position then
+            local x, y = saved.position:match("^(-?%d+)x(-?%d+)$")
+            if tonumber(x) ~= monitor.x or tonumber(y) ~= monitor.y then
+                return false
+            end
+        end
+        if saved.mode then
+            local w, h, rate = saved.mode:match("^(%d+)x(%d+)@?([%d.]*)$")
+            if tonumber(w) ~= monitor.width or tonumber(h) ~= monitor.height then
+                return false
+            end
+            if rate ~= "" and math.abs((monitor.refresh_rate or 0) - tonumber(rate)) > 0.5 then
+                return false
+            end
+        end
+        if saved.transform and saved.transform ~= (monitor.transform or 0) then
+            return false
+        end
+        return true
+    end
+
+    local function updateGdkScale(settings)
+        local lowest, chosen = nil, false
+        for _, monitor in ipairs(hl.get_monitors()) do
+            if not monitor.is_mirror then
+                local saved = settings[monitorIdentity(monitor)]
+                chosen = chosen or (saved ~= nil and saved.scale ~= nil)
+                local scale = (saved and saved.scale) or monitor.scale
+                if scale and (not lowest or scale < lowest) then
+                    lowest = scale
+                end
+            end
+        end
+        if chosen and lowest then
+            hl.env("GDK_SCALE", tostring(math.max(1, math.floor(lowest + 0.5))))
+        end
+    end
+
+    local monitorSettings = {}
+    function monitorSettings.apply(loading, only)
+        local settings = loadMonitorSettings()
+        if next(settings) == nil then
+            return
+        end
+        for _, monitor in ipairs(hl.get_monitors()) do
+            local saved = settings[monitorIdentity(monitor)]
+            if not monitor.is_mirror and saved and (not only or monitor.name == only)
+                and (loading or not monitorMatches(monitor, saved)) then
+                hl.monitor({
+                    output = monitor.name,
+                    mode = saved.mode,
+                    position = saved.position,
+                    scale = saved.scale,
+                    transform = saved.transform,
+                })
+            end
+        end
+        updateGdkScale(settings)
+    end
+
+    function monitorSettings.update_gdk_scale()
+        local settings = loadMonitorSettings()
+        if next(settings) ~= nil then
+            updateGdkScale(settings)
+        end
+    end
+
+    monitorSettings.apply(true)
+    hl.on("hyprland.start", function() monitorSettings.apply(false) end)
+    hl.on("monitor.added", function(monitor) monitorSettings.apply(false, monitor and monitor.name) end)
+    o.monitor_settings = monitorSettings
 end

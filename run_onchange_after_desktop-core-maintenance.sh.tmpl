@@ -1,6 +1,10 @@
 {{- if eq .chezmoi.os "linux" -}}
 #!/bin/bash
 set -euo pipefail
+# upstream: {{ include "dot_config/quickshell/omarchy-core/upstream.json" | sha256sum }}
+# migrations: {{ include "dot_config/quickshell/omarchy-core/layout-migrations.json" | sha256sum }}
+# commands: {{ include "dot_config/quickshell/omarchy-core/commands.txt" | sha256sum }}
+# local-commands: {{ include "dot_config/quickshell/omarchy-core/local-commands.txt" | sha256sum }}
 # The ledger makes this safe on every apply, including after future migrations.
 "$HOME/.local/bin/desktop-core-maintain" migrate
 "$HOME/.local/bin/desktop-core-maintain" check

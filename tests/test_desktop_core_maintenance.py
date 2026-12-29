@@ -31,7 +31,9 @@ class MaintenanceTests(unittest.TestCase):
         self.migrations = [{"version": 1, "operations": []}, {"version": 2, "operations": [
             {"op": "rename-plugin", "from": "old.clock", "to": "new.clock"},
             {"op": "add-widget", "section": "right", "widget": {"id": "extra.widget"}},
-            {"op": "add-indicator", "item": "Dictation"}]}]
+            {"op": "add-indicator", "item": "Dictation"},
+            {"op": "remove-indicator", "item": "Dnd"},
+            {"op": "disable-plugin", "id": "omarchy.dock"}]}]
 
     def test_baseline_does_not_reintroduce_removed_widgets(self):
         self.assertEqual(maintenance.migrate_config(self.config, self.migrations[:1], 0), self.config)
@@ -40,12 +42,31 @@ class MaintenanceTests(unittest.TestCase):
         result = maintenance.migrate_config(self.config, self.migrations, 0)
         self.assertEqual(result["bar"]["position"], "bottom")
         self.assertEqual(result["bar"]["layout"]["center"][0], {"id": "new.clock", "format": "HH:mm"})
+        self.assertEqual(result["bar"]["layout"]["center"][1]["items"], ["Dictation"])
         self.assertEqual(result["bar"]["centerAnchor"], "new.clock")
-        self.assertEqual(result["disabledPlugins"], ["new.clock"])
+        self.assertEqual(result["disabledPlugins"], ["new.clock", "omarchy.dock"])
         self.assertEqual(result["userSetting"], self.config["userSetting"])
         self.assertEqual(result, maintenance.migrate_config(result, self.migrations, 0))
         self.assertEqual(result, maintenance.migrate_config(result, self.migrations, 2))
         self.assertEqual(self.config["bar"]["layout"]["center"][0]["id"], "old.clock")
+
+    def test_v46_bar_sections_are_accepted(self):
+        config = {
+            "version": 1,
+            "bar": {
+                "position": "top",
+                "layout": {
+                    "left": [],
+                    "centerBegin": [{"id": "omarchy.indicators"}],
+                    "center": [{"id": "omarchy.clock"}],
+                    "centerEnd": [{"id": "omarchy.weather"}],
+                    "right": [],
+                    "tray": [{"id": "omarchy.agents"}],
+                },
+            },
+            "plugins": [],
+        }
+        self.assertEqual(len(maintenance.layout_entries(config)), 4)
 
     def test_all_indicator_setting_is_preserved(self):
         self.config["bar"]["layout"]["center"][1]["items"] = []
@@ -85,6 +106,20 @@ class MaintenanceTests(unittest.TestCase):
             self.assertFalse(maintenance.check(ctx, plugin_override=plugin))
         self.assertIn("missing QML import", output.getvalue())
 
+    def test_plugin_non_manifest_json_and_test_fixtures_are_ignored(self):
+        plugin = self.root / "plugin"
+        (plugin / "i18n").mkdir(parents=True)
+        (plugin / "tests/qml").mkdir(parents=True)
+        (plugin / "manifest.json").write_text(json.dumps({"id": "test.widget", "entryPoints": {"barWidget": "Panel.qml"}}))
+        (plugin / "Panel.qml").write_text("import QtQuick\nItem {}\n")
+        # Like Superwhisper's i18n/translation-manifest.json where "id" is Indonesian locale metadata
+        (plugin / "i18n/translation-manifest.json").write_text(json.dumps({"id": {"lang": "Indonesian"}}))
+        (plugin / "tests/qml/shell.qml").write_text('import "Model.js" as Model\nItem {}\n')
+        ctx = maintenance.Context(ROOT)
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertTrue(maintenance.check(ctx, plugin_override=plugin))
+
     def test_vendor_encoding_preserves_executable_content_and_links(self):
         original, encoded, decoded = [self.root / p for p in ("original", "encoded", "decoded")]
         original.mkdir()
@@ -116,19 +151,19 @@ class MaintenanceTests(unittest.TestCase):
 
     def test_vendor_patch_replays_on_pristine_shell(self):
         ctx = maintenance.Context(ROOT)
-        # Compare the recorded diff to the pinned pre-patch sources, without
-        # editing the source tree or needing an upstream network checkout.
+        if not ctx.vendor_patches():
+            # No vendor patches recorded: verify the pinned shell has no Qt 6.12 color collisions.
+            for path in (ctx.vendor / "shell").rglob("*.qml"):
+                self.assertFalse(maintenance.color_import_collision(path.read_text()), f"collision in {path}")
+            return
         candidate = self.root / 'vendor'
         candidate.mkdir()
         maintenance.copy_vendor(ctx.vendor / 'shell', candidate / 'shell', decode=True)
         expected = maintenance.inventory(candidate)
         for delta in reversed(ctx.vendor_patches()):
             maintenance.run('git', 'apply', '--reverse', str(delta), cwd=candidate)
-        background = candidate / 'shell/plugins/background/Background.qml'
-        self.assertTrue(maintenance.color_import_collision(background.read_text()))
         maintenance.apply_patches(candidate, ctx.vendor_patches())
         self.assertEqual(expected, maintenance.inventory(candidate))
-        self.assertFalse(maintenance.color_import_collision(background.read_text()))
 
     def test_patch_replay_detects_conflicts_and_preserves_installed_files(self):
         repo = self.root / "plugin"

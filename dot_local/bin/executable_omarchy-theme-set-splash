@@ -1,0 +1,5 @@
+#!/bin/bash
+# Intentionally a no-op in desktop-core: upstream's boot/login splash writer
+# requires root/sudoers to write /var/lib/omarchy/login and the ESP, which are
+# outside the unprivileged desktop boundary.
+exit 0

@@ -1,0 +1,17 @@
+{{- if eq .chezmoi.os "linux" -}}
+.local/bin/omarchy-agent-usage-codex
+.local/bin/omarchy-audio-input-set-default
+.local/bin/omarchy-audio-output-set-default
+.local/bin/omarchy-audio-output-sink
+.local/bin/omarchy-audio-sink-availability
+.local/bin/omarchy-bluetooth-device
+.local/bin/omarchy-bluetooth-power
+.local/bin/omarchy-network-status
+.local/bin/omarchy-voxtype-config
+.local/bin/hyprland-workspace-layout-toggle
+.config/omarchy/plugins/desktop-stable-tray
+.config/quickshell/omarchy-core/vendor-patches/qtquick-color.patch
+.config/quickshell/omarchy-core/vendor-patches
+.config/quickshell/omarchy-core/optional-plugin-patches/workspace-layout-ascii-plus.patch
+.config/quickshell/omarchy-core/optional-plugin-patches/workspace-layout-qtquick-color.patch
+{{- end }}

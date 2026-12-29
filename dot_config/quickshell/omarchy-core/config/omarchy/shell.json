@@ -9,15 +9,18 @@
     "omarchy.clipboard",
     "omarchy.dev-gallery",
     "omarchy.disk-speedtest",
+    "omarchy.dock",
     "omarchy.emojis",
+    "omarchy.local-models",
     "omarchy.reminders",
-    "omarchy.speedtest"
+    "omarchy.remote-session",
+    "omarchy.speedtest",
+    "omarchy.system-update"
   ],
   "bar": {
     "id": "omarchy.bar",
     "position": "top",
-    "transparent": false,
-    "centerAnchor": "omarchy.clock",
+    "background": "opaque",
     "layout": {
       "left": [
         {
@@ -38,7 +41,6 @@
           "id": "omarchy.indicators",
           "items": [
             "NightLight",
-            "Dictation",
             "Dnd",
             "StayAwake"
           ]
@@ -58,7 +60,7 @@
       ],
       "right": [
         {
-          "id": "desktop.stable-tray"
+          "id": "omarchy.tray"
         },
         {
           "id": "omarchy.agents"
