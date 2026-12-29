@@ -68,9 +68,8 @@ omarchy-agent-usage-update
 omarchy-agent-usage-vibe
 omarchy-agent-usage-zai
 
-# Screenshot capture (the region helper is used by the screenshot command)
+# Screenshot capture (omarchy-capture-screenshot is a local grim/slurp adapter)
 omarchy-capture-region
-omarchy-capture-screenshot
 
 # Audio and Bluetooth panels
 omarchy-audio-input-mute
