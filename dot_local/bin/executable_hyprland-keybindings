@@ -45,6 +45,7 @@ Resize
 
 Desktop core
   Super+Shift+P               Power menu
+  Super+Ctrl+L                Lock screen
   Super+S                     Show/hide scratchpad
   Super+Alt+S                 Send window to scratchpad
   Super+Shift+Space           Toggle top bar
@@ -55,6 +56,7 @@ Desktop core
   Super+Ctrl+D                Display panel
   Super+Ctrl+W                Network panel
   Super+Ctrl+P                Power panel
+  Super+Ctrl+X                Agents panel
   Super+Ctrl+Alt+D            Calendar panel
   Super+Ctrl+T                System activity
   Super+Alt+Shift+L           Workspace layout panel
@@ -63,6 +65,16 @@ Desktop core
   Super+Ctrl+Z                Increase cursor zoom
   Super+Ctrl+Alt+Z            Reset cursor zoom
   Super+Slash / Super+Alt+Slash Increase / decrease monitor scaling
+
+Dictation (Superwhisper)
+  Alt+Space                   Toggle dictation
+  Hold Right Alt / AltGr      Push-to-talk dictation
+  Escape                      Cancel dictation
+
+Mouse
+  Super+Scroll up / down      Previous / next workspace
+  Super+Left-drag             Move window
+  Super+Right-drag            Resize window
 
 Capture and hardware
   Print                       Fullscreen screenshot
